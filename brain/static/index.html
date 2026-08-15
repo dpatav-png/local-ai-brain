@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Local AI Brain</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #161a22; --panel2: #1c212b; --line: #252b37;
+    --text: #e6e9ef; --dim: #8b94a7; --accent: #5eead4; --accent2: #7dd3fc;
+    --warn: #fbbf24; --danger: #f87171; --ok: #4ade80;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column;
+    font: 14px/1.55 ui-sans-serif, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  header {
+    display: flex; align-items: center; gap: 14px; padding: 12px 18px;
+    border-bottom: 1px solid var(--line); background: var(--panel);
+  }
+  .logo { font-weight: 700; letter-spacing: -.3px; }
+  .logo span { color: var(--accent); }
+  .badge {
+    display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px; border-radius: 999px;
+    font-size: 12px; font-weight: 600; background: rgba(94,234,212,.12);
+    color: var(--accent); border: 1px solid rgba(94,234,212,.3);
+  }
+  .badge.cloud { background: rgba(251,191,36,.12); color: var(--warn); border-color: rgba(251,191,36,.35); }
+  .meta { margin-left: auto; display: flex; gap: 16px; font-size: 12px; color: var(--dim); align-items: center; }
+  select {
+    background: var(--panel2); color: var(--text); border: 1px solid var(--line);
+    border-radius: 7px; padding: 5px 9px; font-size: 12px;
+  }
+  main { flex: 1; display: grid; grid-template-columns: 1fr 380px; min-height: 0; }
+  #chat { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); }
+  #messages { flex: 1; overflow-y: auto; padding: 22px; display: flex; flex-direction: column; gap: 16px; }
+  .msg { max-width: 78%; padding: 12px 15px; border-radius: 14px; white-space: pre-wrap; word-wrap: break-word; }
+  .msg.user { align-self: flex-end; background: #24406b; border-bottom-right-radius: 4px; }
+  .msg.brain { align-self: flex-start; background: var(--panel2); border-bottom-left-radius: 4px; }
+  .msg.system { align-self: center; font-size: 12px; color: var(--dim); background: none; padding: 2px; }
+  .verify { margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--line); font-size: 12.5px; }
+  .verify.pass { color: var(--ok); } .verify.fail { color: var(--danger); }
+  .empty { color: var(--dim); text-align: center; margin: auto; max-width: 430px; }
+  .empty h2 { color: var(--text); font-size: 17px; margin-bottom: 8px; }
+  .chip {
+    display: inline-block; margin: 4px; padding: 7px 12px; border: 1px solid var(--line);
+    border-radius: 9px; cursor: pointer; font-size: 12.5px; background: var(--panel2); color: var(--text);
+  }
+  .chip:hover { border-color: var(--accent); color: var(--accent); }
+  form { display: flex; gap: 10px; padding: 14px 18px; border-top: 1px solid var(--line); background: var(--panel); }
+  input[type=text] {
+    flex: 1; background: var(--panel2); border: 1px solid var(--line); color: var(--text);
+    border-radius: 10px; padding: 11px 14px; font-size: 14px; outline: none;
+  }
+  input[type=text]:focus { border-color: var(--accent); }
+  button {
+    background: var(--accent); color: #06231f; border: 0; border-radius: 10px;
+    padding: 0 20px; font-weight: 700; cursor: pointer; font-size: 14px;
+  }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  aside { display: flex; flex-direction: column; min-height: 0; background: var(--panel); }
+  .tabs { display: flex; border-bottom: 1px solid var(--line); }
+  .tab { flex: 1; padding: 11px 6px; text-align: center; cursor: pointer; font-size: 12.5px; color: var(--dim); }
+  .tab.active { color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); }
+  .panel { flex: 1; overflow-y: auto; padding: 14px; display: none; }
+  .panel.active { display: block; }
+  .ev { font: 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; padding: 4px 0; border-bottom: 1px solid #1e2430; color: var(--dim); }
+  .ev b { color: var(--accent2); font-weight: 600; }
+  .ev.err b { color: var(--danger); } .ev.ok b { color: var(--ok); } .ev.warn b { color: var(--warn); }
+  .card { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 11px 13px; margin-bottom: 9px; }
+  .card .k { font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: var(--dim); }
+  .step { padding: 3px 0; font-size: 12.5px; }
+  .step .s { display: inline-block; width: 20px; }
+  .done { color: var(--ok); } .failed { color: var(--danger); } .pending { color: var(--dim); }
+  #overlay {
+    position: fixed; inset: 0; background: rgba(6,8,12,.78); display: none;
+    align-items: center; justify-content: center; z-index: 50; backdrop-filter: blur(3px);
+  }
+  #overlay.show { display: flex; }
+  .prompt { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 26px; width: 470px; max-width: 92vw; }
+  .prompt h3 { margin: 0 0 6px; font-size: 16px; }
+  .risk { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; text-transform: uppercase; }
+  .risk.low { background: rgba(74,222,128,.15); color: var(--ok); }
+  .risk.medium { background: rgba(251,191,36,.15); color: var(--warn); }
+  .risk.high { background: rgba(251,146,60,.18); color: #fb923c; }
+  .risk.critical { background: rgba(248,113,113,.18); color: var(--danger); }
+  .summary { font-size: 15.5px; font-weight: 600; margin: 14px 0 6px; word-break: break-word; }
+  .why { color: var(--dim); font-size: 13px; margin-bottom: 18px; }
+  .actions { display: flex; gap: 10px; }
+  .actions button { flex: 1; padding: 11px 0; }
+  .deny { background: var(--panel2); color: var(--text); border: 1px solid var(--line); }
+  .remember { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--dim); margin-top: 13px; }
+  .thinking { color: var(--dim); font-style: italic; font-size: 13px; }
+  code { background: #0c0f14; padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">local<span>·</span>ai<span>·</span>brain</div>
+  <div id="privacy" class="badge">checking…</div>
+  <div class="meta">
+    <span id="provider">—</span>
+    <span id="fsmode">—</span>
+    <label>policy
+      <select id="mode">
+        <option value="normal">normal</option>
+        <option value="paranoid">paranoid</option>
+        <option value="read_only">read-only</option>
+      </select>
+    </label>
+  </div>
+</header>
+
+<main>
+  <section id="chat">
+    <div id="messages">
+      <div class="empty" id="empty">
+        <h2>Your local AI brain</h2>
+        <p>It plans, asks permission, acts on a simulated filesystem, then verifies the result actually happened. Nothing leaves this device.</p>
+        <div>
+          <span class="chip">Move all PDFs into the Documents/PDF folder</span>
+          <span class="chip">Clean up duplicates in my Downloads</span>
+          <span class="chip">Find files related to Acme</span>
+          <span class="chip">Remember that Acme is my main client</span>
+          <span class="chip">What project am I working on?</span>
+        </div>
+      </div>
+    </div>
+    <form id="form">
+      <input id="input" type="text" placeholder="Ask your local brain to do something…" autocomplete="off" />
+      <button id="send" type="submit">Send</button>
+    </form>
+  </section>
+
+  <aside>
+    <div class="tabs">
+      <div class="tab active" data-p="events">Trace</div>
+      <div class="tab" data-p="plan">Plan</div>
+      <div class="tab" data-p="memory">Memory</div>
+      <div class="tab" data-p="files">Files</div>
+    </div>
+    <div class="panel active" id="p-events"></div>
+    <div class="panel" id="p-plan"><div class="card"><span class="k">No plan yet</span></div></div>
+    <div class="panel" id="p-memory"></div>
+    <div class="panel" id="p-files"></div>
+  </aside>
+</main>
+
+<div id="overlay">
+  <div class="prompt">
+    <h3>Permission required</h3>
+    <span id="p-risk" class="risk">—</span>
+    <div id="p-summary" class="summary"></div>
+    <div id="p-why" class="why"></div>
+    <div class="actions">
+      <button class="deny" id="p-deny">Deny</button>
+      <button id="p-allow">Approve</button>
+    </div>
+    <label class="remember"><input type="checkbox" id="p-remember" /> Don't ask again for this tool this session</label>
+  </div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const messages = $('#messages'), evPanel = $('#p-events');
+let pendingId = null, busy = false;
+
+function addMsg(text, cls, extra) {
+  $('#empty')?.remove();
+  const el = document.createElement('div');
+  el.className = 'msg ' + cls;
+  el.textContent = text;
+  if (extra) el.appendChild(extra);
+  messages.appendChild(el);
+  messages.scrollTop = messages.scrollHeight;
+  return el;
+}
+
+function addEvent(ev) {
+  const kind = ev.kind;
+  let cls = '';
+  if (kind.endsWith('.error') || kind === 'permission.decision' && ev.data.decision === 'deny') cls = 'err';
+  else if (kind === 'tool.result' || kind === 'verify.result' && ev.data.passed) cls = 'ok';
+  else if (kind === 'recovery') cls = 'warn';
+  const el = document.createElement('div');
+  el.className = 'ev ' + cls;
+  let detail = '';
+  if (kind === 'tool.request') detail = ev.data.tool + ' ' + JSON.stringify(ev.data.args || {});
+  else if (kind === 'tool.result') detail = ev.data.tool + ' ok';
+  else if (kind === 'tool.error') detail = (ev.data.tool||'') + ' ' + (ev.data.error_code||'') ;
+  else if (kind === 'permission.decision') detail = ev.data.tool + ' → ' + ev.data.decision;
+  else if (kind === 'verify.result') detail = (ev.data.total - ev.data.failed) + '/' + ev.data.total + ' checks passed';
+  else if (kind === 'model.request') detail = ev.data.chars + ' chars of context';
+  else if (kind === 'recovery') detail = ev.data.strategy + ' — ' + (ev.data.because||'');
+  else if (kind === 'memory.write') detail = ev.data.content;
+  else if (kind === 'plan.created') detail = ev.data.plan.steps.length + ' steps';
+  else if (kind === 'plan.state') detail = ev.data.state;
+  else detail = '';
+  el.innerHTML = '<b>' + kind + '</b> ' + detail.replace(/</g,'&lt;');
+  evPanel.appendChild(el);
+  evPanel.scrollTop = evPanel.scrollHeight;
+  if (kind === 'plan.created') renderPlan(ev.data.plan);
+}
+
+function renderPlan(plan) {
+  const marks = { done: ['✓','done'], failed: ['✕','failed'], pending: ['○','pending'], running: ['▸','pending'], skipped: ['–','pending'] };
+  let html = '<div class="card"><span class="k">Goal</span><div>' + plan.goal + '</div></div><div class="card"><span class="k">Steps</span>';
+  plan.steps.forEach((s, i) => {
+    const m = marks[s.status] || marks.pending;
+    html += `<div class="step ${m[1]}"><span class="s">${m[0]}</span>${i+1}. ${s.description}` + (s.tool ? ` <code>${s.tool}</code>` : '') + '</div>';
+  });
+  html += '</div>';
+  if (plan.success_criteria?.length) {
+    html += '<div class="card"><span class="k">Success criteria</span>' +
+      plan.success_criteria.map(c => '<div class="step">• ' + c + '</div>').join('') + '</div>';
+  }
+  $('#p-plan').innerHTML = html;
+}
+
+function showPermission(req) {
+  pendingId = req.id;
+  $('#p-risk').textContent = req.risk;
+  $('#p-risk').className = 'risk ' + req.risk;
+  $('#p-summary').textContent = 'The agent wants to ' + req.summary;
+  $('#p-why').textContent = req.reason || '';
+  $('#p-remember').checked = false;
+  $('#overlay').classList.add('show');
+}
+
+async function answer(approved) {
+  if (!pendingId) return;
+  const id = pendingId; pendingId = null;
+  $('#overlay').classList.remove('show');
+  await fetch('/api/permission', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ request_id: id, approved, remember: $('#p-remember').checked })
+  });
+}
+$('#p-allow').onclick = () => answer(true);
+$('#p-deny').onclick = () => answer(false);
+
+const es = new EventSource('/api/stream');
+es.onmessage = e => {
+  const m = JSON.parse(e.data);
+  if (m.type === 'event') addEvent(m.event);
+  else if (m.type === 'permission_request') showPermission(m.request);
+  else if (m.type === 'hello') applyStatus(m.status);
+};
+
+function applyStatus(s) {
+  const badge = $('#privacy');
+  badge.textContent = s.privacy_banner;
+  badge.className = 'badge' + (s.is_cloud ? ' cloud' : '');
+  $('#provider').textContent = 'model: ' + s.model;
+  $('#fsmode').textContent = 'files: ' + s.filesystem;
+  $('#mode').value = s.permissions.mode;
+}
+
+async function refresh() {
+  const [mem, files] = await Promise.all([
+    fetch('/api/memories').then(r => r.json()),
+    fetch('/api/files').then(r => r.json())
+  ]);
+  $('#p-memory').innerHTML = mem.memories.length
+    ? mem.memories.map(m => `<div class="card"><span class="k">${m.kind}</span><div>${m.content}</div></div>`).join('')
+    : '<div class="card"><span class="k">Nothing stored yet</span></div>';
+  $('#p-files').innerHTML = files.files.map(f =>
+    `<div class="ev"><b>${f.path}</b> ${f.size}b</div>`).join('');
+}
+
+$('#form').onsubmit = async e => {
+  e.preventDefault();
+  const input = $('#input'), text = input.value.trim();
+  if (!text || busy) return;
+  busy = true; $('#send').disabled = true;
+  input.value = '';
+  addMsg(text, 'user');
+  const thinking = addMsg('thinking…', 'brain');
+  thinking.classList.add('thinking');
+  try {
+    const res = await fetch('/api/chat', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: text })
+    });
+    const data = await res.json();
+    thinking.remove();
+    if (!res.ok) { addMsg(data.detail || 'error', 'system'); return; }
+    let extra = null;
+    if (data.verification) {
+      extra = document.createElement('div');
+      extra.className = 'verify ' + (data.verification.passed ? 'pass' : 'fail');
+      extra.textContent = (data.verification.passed ? '✓ verified ' : '✕ verification failed ') +
+        (data.verification.total - data.verification.failed) + '/' + data.verification.total + ' checks';
+    }
+    addMsg(data.reply, 'brain', extra);
+    if (data.plan) renderPlan(data.plan);
+    refresh();
+  } catch (err) {
+    thinking.remove();
+    addMsg('Could not reach the local brain: ' + err.message, 'system');
+  } finally {
+    busy = false; $('#send').disabled = false; input.focus();
+  }
+};
+
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
+  document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(x => x.classList.remove('active'));
+  t.classList.add('active');
+  $('#p-' + t.dataset.p).classList.add('active');
+});
+document.addEventListener('click', e => {
+  if (e.target.classList.contains('chip')) { $('#input').value = e.target.textContent; $('#form').requestSubmit(); }
+});
+$('#mode').onchange = async e => {
+  await fetch('/api/mode', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ mode: e.target.value }) });
+};
+
+fetch('/api/status').then(r => r.json()).then(applyStatus);
+refresh();
+</script>
+</body>
+</html>
