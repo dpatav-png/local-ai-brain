@@ -48,6 +48,10 @@ pytest                     # 107 tests
 No model required to try it: with no local LLM reachable, the brain runs on a
 deterministic offline provider that speaks the same protocol.
 
+**New here? [USAGE.md](USAGE.md) is the full guide** — install, the web UI, the
+CLI, permissions, memory, connecting Ollama, real files, the HTTP API and
+troubleshooting.
+
 ### With a real local model
 
 ```bash
@@ -193,6 +197,11 @@ permission policy in every mode, the task state machine, verification (including
 catching a tool that *claims* success), protocol robustness, context budgeting,
 the full agent loop, provider swapping and Ollama's wire format, and the HTTP
 permission round-trip.
+
+## Documentation
+
+- **[USAGE.md](USAGE.md)** — the full user guide
+- **[ARCHITECTURE.md](ARCHITECTURE.md)** — how the layers fit together
 
 ## Roadmap
 
